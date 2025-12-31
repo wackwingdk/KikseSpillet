@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>KikseSpillet</title>
+
+    <!-- PWA Meta Tags -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#5c3d2e">
+
+    <!-- iOS Specific -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="KikseSpillet">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5d6ba 0%, #e8c4a0 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            padding-top: calc(20px + env(safe-area-inset-top));
+            padding-bottom: calc(20px + env(safe-area-inset-bottom));
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        h1 {
+            color: #5c3d2e;
+            font-size: 3rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .subtitle {
+            color: #7a5c4a;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+        }
+
+        .scoreboard {
+            display: flex;
+            justify-content: center;
+            gap: 60px;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .player-score {
+            text-align: center;
+            padding: 15px 30px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .player-score.active {
+            border: 3px solid #4CAF50;
+            transform: scale(1.05);
+        }
+
+        .player-score h2 {
+            color: #5c3d2e;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+
+        .lives {
+            font-size: 1.8rem;
+        }
+
+        .turn-indicator {
+            background: #5c3d2e;
+            color: white;
+            padding: 10px 25px;
+            border-radius: 25px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            padding: 20px;
+            background: #d4a574;
+            border-radius: 20px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+        }
+
+        .kiks {
+            width: 100px;
+            height: 100px;
+            background: linear-gradient(145deg, #f0c690, #d4a060);
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 2.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow:
+                inset 0 -5px 15px rgba(0,0,0,0.2),
+                0 5px 15px rgba(0,0,0,0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+
+        .kiks::before {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #8b6914;
+            border-radius: 50%;
+            top: 25px;
+            left: 30px;
+        }
+
+        .kiks::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #8b6914;
+            border-radius: 50%;
+            top: 45px;
+            right: 25px;
+        }
+
+        .kiks:hover:not(.revealed):not(.disabled) {
+            transform: scale(1.1);
+            box-shadow:
+                inset 0 -5px 15px rgba(0,0,0,0.2),
+                0 8px 25px rgba(0,0,0,0.4);
+        }
+
+        .kiks.revealed {
+            cursor: default;
+            transform: scale(0.95);
+        }
+
+        .kiks.revealed::before,
+        .kiks.revealed::after {
+            display: none;
+        }
+
+        .kiks.bomb {
+            background: linear-gradient(145deg, #ff6b6b, #c0392b);
+            animation: shake 0.5s ease-in-out;
+        }
+
+        .kiks.safe {
+            background: linear-gradient(145deg, #7bed9f, #2ed573);
+        }
+
+        .kiks.disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0) scale(0.95); }
+            25% { transform: translateX(-5px) scale(0.95); }
+            75% { transform: translateX(5px) scale(0.95); }
+        }
+
+        .message {
+            margin-top: 20px;
+            padding: 15px 30px;
+            background: white;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            color: #5c3d2e;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            min-height: 55px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .game-over-content {
+            background: white;
+            padding: 40px 60px;
+            border-radius: 20px;
+            text-align: center;
+            animation: popIn 0.3s ease-out;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .game-over-content h2 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            color: #5c3d2e;
+        }
+
+        .game-over-content p {
+            font-size: 1.2rem;
+            color: #7a5c4a;
+            margin-bottom: 25px;
+        }
+
+        .restart-btn {
+            background: linear-gradient(145deg, #5c3d2e, #7a5c4a);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .restart-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .instructions {
+            margin-top: 20px;
+            padding: 15px 25px;
+            background: rgba(255,255,255,0.7);
+            border-radius: 10px;
+            max-width: 400px;
+            text-align: center;
+            color: #5c3d2e;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <h1>KikseSpillet</h1>
+    <p class="subtitle">Pas på bomberne!</p>
+
+    <div class="scoreboard">
+        <div class="player-score" id="player-score">
+            <h2>Dig</h2>
+            <div class="lives" id="player-lives"></div>
+        </div>
+        <div class="player-score" id="computer-score">
+            <h2>Computer</h2>
+            <div class="lives" id="computer-lives"></div>
+        </div>
+    </div>
+
+    <div class="turn-indicator" id="turn-indicator">Din tur!</div>
+
+    <div class="game-board" id="game-board"></div>
+
+    <div class="message" id="message">Vælg en kiks!</div>
+
+    <div class="instructions">
+        3 af de 9 kikse er bomber. Hvis du rammer en bombe, mister du et liv.
+        Den med flest liv til sidst vinder!
+    </div>
+
+    <div class="game-over hidden" id="game-over">
+        <div class="game-over-content">
+            <h2 id="winner-text"></h2>
+            <p id="final-score"></p>
+            <button class="restart-btn" onclick="initGame()">Spil igen</button>
+        </div>
+    </div>
+
+    <script>
+        let playerLives = 3;
+        let computerLives = 3;
+        let isPlayerTurn = true;
+        let bombs = [];
+        let revealedKiks = [];
+        let gameActive = true;
+
+        function initGame() {
+            playerLives = 3;
+            computerLives = 3;
+            isPlayerTurn = true;
+            revealedKiks = [];
+            gameActive = true;
+
+            // Randomly place 3 bombs
+            bombs = [];
+            while (bombs.length < 3) {
+                const pos = Math.floor(Math.random() * 9);
+                if (!bombs.includes(pos)) {
+                    bombs.push(pos);
+                }
+            }
+
+            // Hide game over screen
+            document.getElementById('game-over').classList.add('hidden');
+
+            // Update display
+            updateLives();
+            updateTurnIndicator();
+            document.getElementById('message').textContent = 'Vælg en kiks!';
+
+            // Create game board
+            const board = document.getElementById('game-board');
+            board.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const kiks = document.createElement('button');
+                kiks.className = 'kiks';
+                kiks.dataset.index = i;
+                kiks.onclick = () => handleKiksClick(i);
+                board.appendChild(kiks);
+            }
+        }
+
+        function updateLives() {
+            document.getElementById('player-lives').textContent = '❤️'.repeat(playerLives) + '🖤'.repeat(3 - playerLives);
+            document.getElementById('computer-lives').textContent = '❤️'.repeat(computerLives) + '🖤'.repeat(3 - computerLives);
+
+            document.getElementById('player-score').classList.toggle('active', isPlayerTurn && gameActive);
+            document.getElementById('computer-score').classList.toggle('active', !isPlayerTurn && gameActive);
+        }
+
+        function updateTurnIndicator() {
+            document.getElementById('turn-indicator').textContent = isPlayerTurn ? 'Din tur!' : 'Computerens tur...';
+        }
+
+        function revealKiks(index, isPlayer) {
+            const kiks = document.querySelectorAll('.kiks')[index];
+            const isBomb = bombs.includes(index);
+
+            kiks.classList.add('revealed');
+            revealedKiks.push(index);
+
+            if (isBomb) {
+                kiks.classList.add('bomb');
+                kiks.textContent = '💣';
+                if (isPlayer) {
+                    playerLives--;
+                    document.getElementById('message').textContent = 'Av! Du ramte en bombe! 💥';
+                } else {
+                    computerLives--;
+                    document.getElementById('message').textContent = 'Computeren ramte en bombe! 💥';
+                }
+            } else {
+                kiks.classList.add('safe');
+                kiks.textContent = '✓';
+                if (isPlayer) {
+                    document.getElementById('message').textContent = 'Sikker kiks! 🍪';
+                } else {
+                    document.getElementById('message').textContent = 'Computeren valgte sikkert...';
+                }
+            }
+
+            updateLives();
+            return isBomb;
+        }
+
+        function checkGameEnd() {
+            // Check if someone lost all lives
+            if (playerLives <= 0) {
+                endGame('computer');
+                return true;
+            }
+            if (computerLives <= 0) {
+                endGame('player');
+                return true;
+            }
+
+            // Check if all kiks are revealed
+            if (revealedKiks.length >= 9) {
+                if (playerLives > computerLives) {
+                    endGame('player');
+                } else if (computerLives > playerLives) {
+                    endGame('computer');
+                } else {
+                    endGame('tie');
+                }
+                return true;
+            }
+
+            return false;
+        }
+
+        function endGame(winner) {
+            gameActive = false;
+            const winnerText = document.getElementById('winner-text');
+            const finalScore = document.getElementById('final-score');
+
+            if (winner === 'player') {
+                winnerText.textContent = '🎉 Du vandt! 🎉';
+            } else if (winner === 'computer') {
+                winnerText.textContent = '💻 Computeren vandt!';
+            } else {
+                winnerText.textContent = '🤝 Uafgjort!';
+            }
+
+            finalScore.textContent = `Dig: ${playerLives} liv | Computer: ${computerLives} liv`;
+            document.getElementById('game-over').classList.remove('hidden');
+        }
+
+        function handleKiksClick(index) {
+            if (!gameActive || !isPlayerTurn || revealedKiks.includes(index)) {
+                return;
+            }
+
+            // Disable all kiks during animation
+            document.querySelectorAll('.kiks').forEach(k => k.classList.add('disabled'));
+
+            revealKiks(index, true);
+
+            if (checkGameEnd()) {
+                return;
+            }
+
+            // Switch to computer turn
+            isPlayerTurn = false;
+            updateTurnIndicator();
+            updateLives();
+
+            // Computer takes turn after delay
+            setTimeout(computerTurn, 1500);
+        }
+
+        function computerTurn() {
+            if (!gameActive) return;
+
+            // Find available kiks
+            const available = [];
+            for (let i = 0; i < 9; i++) {
+                if (!revealedKiks.includes(i)) {
+                    available.push(i);
+                }
+            }
+
+            if (available.length === 0) {
+                checkGameEnd();
+                return;
+            }
+
+            // Random choice
+            const choice = available[Math.floor(Math.random() * available.length)];
+            revealKiks(choice, false);
+
+            if (checkGameEnd()) {
+                return;
+            }
+
+            // Switch back to player
+            isPlayerTurn = true;
+            updateTurnIndicator();
+            updateLives();
+
+            // Re-enable kiks
+            document.querySelectorAll('.kiks:not(.revealed)').forEach(k => k.classList.remove('disabled'));
+
+            setTimeout(() => {
+                if (gameActive) {
+                    document.getElementById('message').textContent = 'Din tur - vælg en kiks!';
+                }
+            }, 500);
+        }
+
+        // Start the game
+        initGame();
+
+        // Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(() => console.log('Service Worker registered'))
+                .catch(err => console.log('Service Worker registration failed:', err));
+        }
+    </script>
+</body>
+</html>
